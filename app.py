@@ -458,8 +458,8 @@ def dm_chat(user1, user2):
         data = request.get_data(as_text=True).strip()
         if data:
             now = now_msk()
-            with open(filepath, 'a') as f:
             platform = normalize_platform(request.headers.get('X-Nemesendger-Platform', 'android'))
+            with open(filepath, 'a') as f:
                 f.write(data + '|' + now + '|' + platform + '\n')
             add_to_chat_list(user1, user2)
             add_to_chat_list(user2, user1)
