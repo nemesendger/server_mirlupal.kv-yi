@@ -11,6 +11,10 @@ MSK = datetime.timezone(datetime.timedelta(hours=3))
 def now_msk():
     return datetime.datetime.now(MSK).strftime("%Y-%m-%d %H:%M:%S")
 
+def normalize_platform(value):
+    value = str(value or "").strip().lower()
+    return "windows" if value.startswith("windows") else "android"
+
 ADMIN_PASSWORD = "1230908070605gg"
 OWNER_LOGIN = "nemesendger_official"
 
@@ -179,10 +183,12 @@ def register():
     if login in users:
         return jsonify({'error': 'Пользователь уже существует'}), 400
 
+    platform = normalize_platform(data.get('platform', 'android'))
     users[login] = {
         'password': password,
         'displayName': display_name or login,
-        'devices': [device_id] if device_id else []
+        'devices': [device_id] if device_id else [],
+        'platform': platform
     }
     save_users(users)
 
@@ -224,6 +230,7 @@ def login():
         users[login]['devices'] = []
     if device_id and device_id not in users[login]['devices']:
         users[login]['devices'].append(device_id)
+    users[login]['platform'] = normalize_platform(platform)
     save_users(users)
 
     ip = request.headers.get('X-Forwarded-For', request.remote_addr or '')
@@ -312,6 +319,14 @@ def get_security(login):
 @app.route('/users', methods=['GET'])
 def get_users():
     return jsonify(list(load_users().keys())), 200
+
+@app.route('/profile/<login>', methods=['GET'])
+def get_profile(login):
+    users = load_users()
+    user = users.get(login)
+    if not user:
+        return jsonify({'error': 'Пользователь не найден'}), 404
+    return jsonify({'login': login, 'displayName': user.get('displayName', login), 'platform': normalize_platform(user.get('platform', 'android'))}), 200
 
 @app.route('/admins', methods=['GET'])
 def get_admins():
@@ -444,7 +459,8 @@ def dm_chat(user1, user2):
         if data:
             now = now_msk()
             with open(filepath, 'a') as f:
-                f.write(data + '|' + now + '\n')
+            platform = normalize_platform(request.headers.get('X-Nemesendger-Platform', 'android'))
+                f.write(data + '|' + now + '|' + platform + '\n')
             add_to_chat_list(user1, user2)
             add_to_chat_list(user2, user1)
             return 'OK', 200
